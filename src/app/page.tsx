@@ -1,65 +1,166 @@
-import Image from "next/image";
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Expense, SummaryData, ExpenseFormData } from '../lib/types';
+import { getExpenses, getSummaryData, addExpense, updateExpense, deleteExpense } from '../lib/storage';
+import { formatCurrency } from '../lib/utils';
+import ExpenseForm from '../components/ExpenseForm';
+import ExpenseList from '../components/ExpenseList';
+import SummaryCards from '../components/SummaryCards';
 
 export default function Home() {
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [summaryData, setSummaryData] = useState<SummaryData>({
+    totalSpending: 0,
+    monthlySpending: 0,
+    topCategories: []
+  });
+  const [showForm, setShowForm] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Load data after component mounts
+  useEffect(() => {
+    // Load expenses and summary data
+    const loadedExpenses = getExpenses();
+    const summary = getSummaryData();
+    
+    setExpenses(loadedExpenses);
+    setSummaryData(summary);
+    setLoading(false);
+  }, []);
+
+  const handleAddExpense = (expenseData: ExpenseFormData) => {
+    const newExpense = addExpense({
+      date: expenseData.date,
+      amount: parseFloat(expenseData.amount),
+      category: expenseData.category,
+      description: expenseData.description
+    });
+    
+    setExpenses(prev => [...prev, newExpense]);
+    setSummaryData(getSummaryData());
+    setShowForm(false);
+  };
+
+  const handleUpdateExpense = (expenseData: ExpenseFormData) => {
+    if (!editingExpense) return;
+    
+    const updatedExpense = updateExpense({
+      ...editingExpense,
+      date: expenseData.date,
+      amount: parseFloat(expenseData.amount),
+      category: expenseData.category,
+      description: expenseData.description
+    });
+    
+    setExpenses(prev => prev.map(e => e.id === updatedExpense.id ? updatedExpense : e));
+    setSummaryData(getSummaryData());
+    setEditingExpense(null);
+  };
+
+  const handleDeleteExpense = (id: string) => {
+    deleteExpense(id);
+    setExpenses(prev => prev.filter(expense => expense.id !== id));
+    setSummaryData(getSummaryData());
+  };
+
+  const handleEditExpense = (expense: Expense) => {
+    setEditingExpense(expense);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingExpense(null);
+  };
+
+  const handleExportCSV = () => {
+    // In a real app, this would export all expenses
+    // For now, we'll just show an alert
+    alert('CSV export functionality would be implemented here');
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading expenses...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Expense Tracker</h1>
+            <p className="text-gray-600">Manage your personal finances</p>
+          </div>
+          <button
+            onClick={() => setShowForm(true)}
+            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 flex items-center"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clipRule="evenodd" />
+            </svg>
+            Add Expense
+          </button>
+        </div>
+
+        {/* Summary Cards */}
+        <SummaryCards summaryData={summaryData} />
+
+        {/* Export Button */}
+        <div className="mb-6 flex justify-end">
+          <button
+            onClick={handleExportCSV}
+            className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 flex items-center"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd" />
+            </svg>
+            Export to CSV
+          </button>
+        </div>
+
+        {/* Form */}
+        {showForm && (
+          <div className="mb-8">
+            <ExpenseForm 
+              onSubmit={handleAddExpense} 
+              onCancel={() => setShowForm(false)} 
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          </div>
+        )}
+
+        {/* Edit Form */}
+        {editingExpense && (
+          <div className="mb-8">
+            <ExpenseForm 
+              initialData={{
+                date: editingExpense.date,
+                amount: editingExpense.amount.toString(),
+                category: editingExpense.category,
+                description: editingExpense.description
+              }}
+              onSubmit={handleUpdateExpense} 
+              onCancel={handleCancelEdit} 
+            />
+          </div>
+        )}
+
+        {/* Expense List */}
+        <div>
+          <ExpenseList 
+            expenses={expenses} 
+            onEdit={handleEditExpense} 
+            onDelete={handleDeleteExpense} 
+          />
         </div>
-      </main>
+      </div>
     </div>
   );
 }
