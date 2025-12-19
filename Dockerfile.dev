@@ -1,5 +1,5 @@
 # Development Dockerfile for Next.js - includes hot reload support
-# Use this for local development with 'docker build -f Dockerfile.dev'
+# Use this for local development with Docker Compose
 
 FROM node:20-alpine
 
@@ -9,9 +9,16 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install all dependencies (including dev dependencies for development)
-RUN npm install
+RUN npm ci
 
-# Copy application source
+# Copy Prisma schema and config
+COPY prisma ./prisma
+COPY prisma.config.ts ./
+
+# Generate Prisma Client (will be regenerated on startup via command)
+RUN npx prisma generate
+
+# Copy rest of application source
 COPY . .
 
 # Expose the port
@@ -21,5 +28,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
   CMD wget --quiet --tries=1 --spider http://localhost:3000/ || exit 1
 
-# Run development server
-CMD ["npm", "run", "dev"]
+# Command is defined in docker-compose.yml for flexibility

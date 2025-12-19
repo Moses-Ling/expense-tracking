@@ -2,8 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Expense, SummaryData, ExpenseFormData } from '../lib/types';
-import { getExpenses, getSummaryData, addExpense, updateExpense, deleteExpense } from '../lib/storage';
-import { formatCurrency } from '../lib/utils';
+import { getExpensesAction, getSummaryDataAction, addExpenseAction, updateExpenseAction, deleteExpenseAction } from '@/lib/actions/expenses';
 import ExpenseForm from '../components/ExpenseForm';
 import ExpenseList from '../components/ExpenseList';
 import SummaryCards from '../components/SummaryCards';
@@ -18,51 +17,85 @@ export default function Home() {
   const [showForm, setShowForm] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   // Load data after component mounts
   useEffect(() => {
-    // Load expenses and summary data
-    const loadedExpenses = getExpenses();
-    const summary = getSummaryData();
-    
-    setExpenses(loadedExpenses);
-    setSummaryData(summary);
-    setLoading(false);
+    async function loadData() {
+      try {
+        setLoading(true);
+        const [loadedExpenses, summary] = await Promise.all([
+          getExpensesAction(),
+          getSummaryDataAction()
+        ]);
+
+        setExpenses(loadedExpenses);
+        setSummaryData(summary);
+        setError(null);
+      } catch (err) {
+        console.error('Error loading data:', err);
+        setError('Failed to load expenses. Please refresh the page.');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadData();
   }, []);
 
-  const handleAddExpense = (expenseData: ExpenseFormData) => {
-    const newExpense = addExpense({
-      date: expenseData.date,
-      amount: parseFloat(expenseData.amount),
-      category: expenseData.category,
-      description: expenseData.description
-    });
-    
-    setExpenses(prev => [...prev, newExpense]);
-    setSummaryData(getSummaryData());
-    setShowForm(false);
+  const handleAddExpense = async (expenseData: ExpenseFormData) => {
+    try {
+      const newExpense = await addExpenseAction({
+        date: expenseData.date,
+        amount: parseFloat(expenseData.amount),
+        category: expenseData.category,
+        description: expenseData.description
+      });
+
+      setExpenses(prev => [...prev, newExpense]);
+      const summary = await getSummaryDataAction();
+      setSummaryData(summary);
+      setShowForm(false);
+      setError(null);
+    } catch (err) {
+      console.error('Error adding expense:', err);
+      setError('Failed to add expense. Please try again.');
+    }
   };
 
-  const handleUpdateExpense = (expenseData: ExpenseFormData) => {
+  const handleUpdateExpense = async (expenseData: ExpenseFormData) => {
     if (!editingExpense) return;
-    
-    const updatedExpense = updateExpense({
-      ...editingExpense,
-      date: expenseData.date,
-      amount: parseFloat(expenseData.amount),
-      category: expenseData.category,
-      description: expenseData.description
-    });
-    
-    setExpenses(prev => prev.map(e => e.id === updatedExpense.id ? updatedExpense : e));
-    setSummaryData(getSummaryData());
-    setEditingExpense(null);
+
+    try {
+      const updatedExpense = await updateExpenseAction(editingExpense.id, {
+        date: expenseData.date,
+        amount: parseFloat(expenseData.amount),
+        category: expenseData.category,
+        description: expenseData.description
+      });
+
+      setExpenses(prev => prev.map(e => e.id === updatedExpense.id ? updatedExpense : e));
+      const summary = await getSummaryDataAction();
+      setSummaryData(summary);
+      setEditingExpense(null);
+      setError(null);
+    } catch (err) {
+      console.error('Error updating expense:', err);
+      setError('Failed to update expense. Please try again.');
+    }
   };
 
-  const handleDeleteExpense = (id: string) => {
-    deleteExpense(id);
-    setExpenses(prev => prev.filter(expense => expense.id !== id));
-    setSummaryData(getSummaryData());
+  const handleDeleteExpense = async (id: string) => {
+    try {
+      await deleteExpenseAction(id);
+      setExpenses(prev => prev.filter(expense => expense.id !== id));
+      const summary = await getSummaryDataAction();
+      setSummaryData(summary);
+      setError(null);
+    } catch (err) {
+      console.error('Error deleting expense:', err);
+      setError('Failed to delete expense. Please try again.');
+    }
   };
 
   const handleEditExpense = (expense: Expense) => {
@@ -93,6 +126,13 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Error Message */}
+        {error && (
+          <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-md">
+            <p className="text-red-800">{error}</p>
+          </div>
+        )}
+
         {/* Header */}
         <div className="flex justify-between items-center mb-8">
           <div>

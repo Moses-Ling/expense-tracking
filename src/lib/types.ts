@@ -1,9 +1,11 @@
 export interface Expense {
-  id: string;
+  id: string; // UUID format (from database)
   date: string; // ISO date string
   amount: number;
   category: 'Food' | 'Transportation' | 'Entertainment' | 'Shopping' | 'Bills' | 'Other';
   description: string;
+  createdAt?: string; // Optional: for "recently added" features
+  updatedAt?: string; // Optional: for "last edited" indicators
 }
 
 export interface ExpenseFormData {

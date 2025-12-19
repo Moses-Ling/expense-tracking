@@ -1,0 +1,27 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  uuid        String   @unique @default(uuid()) @db.Uuid
+  date        DateTime @db.Date
+  amount      Decimal  @db.Decimal(10, 2)
+  category    String   @db.VarChar(50)
+  description String   @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  // userId   String?  @db.Uuid  // Reserved for future multi-user support (optional)
+
+  @@index([date(sort: Desc)])
+  @@index([category])
+  @@index([date(sort: Desc), category])
+  @@map("expenses")
+}
