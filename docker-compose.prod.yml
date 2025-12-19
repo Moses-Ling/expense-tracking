@@ -34,6 +34,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: expense-tracker:latest
     container_name: expense-tracker-app-prod
     restart: unless-stopped
     environment:

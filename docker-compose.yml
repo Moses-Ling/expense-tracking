@@ -23,6 +23,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
+    image: expense-tracker:dev
     container_name: expense-tracker-app
     restart: unless-stopped
     environment:
